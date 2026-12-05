@@ -341,194 +341,188 @@ defmodule SrrP1.Web do
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <title>srr-beam-p1 · Elixir/OTP ↔ Propeller P1 SIDcog / sid_emu</title>
+      <title>srr-beam-p1 — Elixir + MOS 6581 SID Control</title>
       <style>
-        :root {
-          --bg: #0f172a; --panel: #1e293b; --border: #334155;
-          --text: #e2e8f0; --muted: #94a3b8;
-          --accent: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --danger: #f87171;
-          --cyan: #38bdf8;
-        }
+        :root { color-scheme: dark; --bg: #0f1117; --card: #181b24; --btn: #212634; --bar-bg: #0b0d12; --border: #2a3040; --fg: #e6edf3; --muted: #8b949e; --accent: #a371f7; --ok: #3fb950; --ok-bg: #1f4d2b; --warn: #f85149; --warn-fg: #ff9492; }
+        :root.light { color-scheme: light; --bg: #f4f6f9; --card: #ffffff; --btn: #eef1f5; --bar-bg: #e6eaf0; --border: #cfd7e3; --fg: #1b222c; --muted: #57606a; --accent: #6f42c1; --ok: #1a7f37; --ok-bg: #dafbe1; --warn: #cf222e; --warn-fg: #cf222e; }
         * { box-sizing: border-box; }
-        body {
-          margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-          background: var(--bg); color: var(--text); padding: 20px; line-height: 1.45;
-        }
-        .wrap { max-width: 1120px; margin: 0 auto; }
-        header {
-          display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-          gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
-        }
-        h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
-        .sub { color: var(--muted); font-size: 0.9rem; }
-        .badge {
-          display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
-          border-radius: 999px; background: #0b1220; border: 1px solid var(--border);
-          font-family: ui-monospace, monospace; font-size: 0.8rem;
-        }
-        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-        .card {
-          background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-          padding: 16px;
-        }
-        .card h2 {
-          margin: 0 0 12px; font-size: 0.9rem; text-transform: uppercase;
-          letter-spacing: 0.06em; color: var(--accent);
-        }
-        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-        button {
-          background: #0f172a; color: var(--text); border: 1px solid var(--border);
-          border-radius: 7px; padding: 7px 12px; cursor: pointer; font-size: 0.84rem; font-weight: 500;
-        }
+        body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: var(--bg); color: var(--fg); max-width: 1040px; margin: 12px auto; padding: 0 12px; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+        h1 { font-size: 1.1rem; margin: 0; display: inline-flex; align-items: center; gap: 8px; }
+        .sub { color: var(--muted); font-size: 0.78rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 10px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 10px 12px; }
+        .full { grid-column: 1 / -1; }
+        .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+        button { background: var(--btn); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 9px; font-family: inherit; font-size: 0.8rem; cursor: pointer; }
         button:hover { border-color: var(--accent); }
-        button.active { background: #4c1d95; border-color: var(--accent); color: #ede9fe; }
-        button.danger { background: #450a0a; border-color: #991b1b; color: #fecaca; }
-        button.danger:hover { border-color: var(--danger); }
-        .kbd {
-          display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; user-select: none;
-        }
-        .key {
-          flex: 1 0 36px; height: 96px; border-radius: 6px; border: 1px solid var(--border);
-          display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-          padding-bottom: 6px; font-family: ui-monospace, monospace; font-size: 0.72rem; cursor: pointer;
-        }
-        .key.white { background: #e2e8f0; color: #0f172a; }
-        .key.black { background: #111827; color: #cbd5e1; height: 68px; }
-        .key.down { background: var(--accent) !important; color: #0f172a !important; }
-        .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .slider-box { background: #0f172a; border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; }
-        .slider-box label { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); }
-        input[type="range"] { width: 100%; accent-color: var(--accent); }
-        .regs {
-          display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px;
-          font-family: ui-monospace, monospace; font-size: 0.76rem;
-        }
-        .reg {
-          background: #0f172a; border: 1px solid var(--border); border-radius: 6px;
-          padding: 5px 6px; text-align: center;
-        }
+        button.active { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
+        button.danger { border-color: var(--warn); color: var(--warn-fg); }
+        .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.74rem; border: 1px solid var(--border); }
+        .pill.ok { border-color: var(--ok); color: var(--ok); }
+        .kbd { display: flex; gap: 3px; overflow-x: auto; padding: 4px 0; user-select: none; }
+        .key { flex: 1 0 32px; height: 84px; border-radius: 5px; border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 5px; font-size: 0.7rem; cursor: pointer; }
+        .key.white { background: #e6edf3; color: #0f1117; }
+        .key.black { background: var(--bar-bg); color: var(--muted); height: 60px; }
+        .key.down { background: var(--accent) !important; color: #ffffff !important; border-color: var(--accent); }
+        .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .slider-box { background: var(--bar-bg); border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; }
+        .slider-box label { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 2px; }
+        input[type=range] { width: 100%; accent-color: var(--accent); vertical-align: middle; }
+        .regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; font-size: 0.75rem; }
+        .reg { background: var(--bar-bg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 6px; text-align: center; }
         .reg .addr { color: var(--muted); font-size: 0.68rem; }
-        .reg .val { color: var(--cyan); font-weight: 600; font-size: 0.86rem; }
-        .wire-box {
-          background: #0b1220; border: 1px solid var(--border); border-radius: 8px;
-          padding: 10px; font-family: ui-monospace, monospace; font-size: 0.76rem;
-          word-break: break-all; margin-top: 10px;
-        }
-        .wire-row { margin-bottom: 6px; }
-        .wire-row:last-child { margin-bottom: 0; }
-        .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-        pre {
-          margin: 0; background: #0b1220; border: 1px solid var(--border); border-radius: 8px;
-          padding: 12px; font-size: 0.78rem; overflow-x: auto; max-height: 340px;
-        }
+        .reg .val { color: var(--accent); font-weight: 600; font-size: 0.82rem; }
+        pre { margin: 0; font-size: 0.75rem; color: var(--muted); max-height: 68px; overflow: auto; line-height: 1.35; }
+        .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+        .tab.active { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
+        .code-view { max-height: 68vh; overflow: auto; background: var(--bar-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 0.76rem; line-height: 1.45; color: var(--fg); white-space: pre; tab-size: 2; }
+        .tok-kw { color: var(--accent); font-weight: 600; }
+        .tok-str { color: var(--ok); }
+        .tok-com { color: var(--muted); font-style: italic; }
+        .tok-num { color: #d29922; }
+        .wire-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.76rem; margin: 3px 0; }
+        .w-dir { font-weight: 700; width: 28px; }
+        .w-hdr { border-color: #58a6ff; color: #79c0ff; }
+        .w-type { border-color: var(--accent); color: var(--accent); }
+        .w-pl { border-color: var(--ok); color: var(--ok); }
+        :root.light .w-hdr { border-color: #0969da; color: #0969da; }
       </style>
     </head>
     <body>
-      <div class="wrap">
-        <header>
+      <div class="topbar">
+        <div>
+          <h1>srr-beam-p1 <span class="pill ok" id="status-pill">connecting...</span></h1>
+          <div class="sub">Elixir/OTP :gen_tcp &harr; SRR Wire v1 &harr; Propeller P1 SIDcog / sid_emu (MOS 6581 SID)</div>
+        </div>
+        <div class="row">
+          <button id="theme-btn" onclick="toggleTheme()">Light Mode</button>
+          <button class="danger" onclick="crashClient()">Kill Client</button>
+        </div>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="control" onclick="selectTab('control')">Live Control</button>
+      </div>
+
+      <div id="tab-control" class="grid">
+        <div class="card full row">
           <div>
-            <h1>srr-beam-p1 &middot; MOS 6581 SID</h1>
-            <div class="sub">Elixir/OTP <code>SRR.Client</code> &harr; SRR Wire v1 &harr; Propeller P1 <code>SIDcog</code> / <code>sid_emu</code></div>
+            PID: <strong id="pid-badge">-</strong> &middot;
+            Clock: <span class="pill w-hdr" id="clock-badge">NTSC</span>
           </div>
-          <div class="row" style="margin:0">
-            <span class="badge"><span class="dot"></span><span id="transport-badge">connecting...</span></span>
-            <span class="badge">PID <span id="pid-badge">-</span></span>
-            <button class="danger" onclick="crashClient()">Crash Client (OTP)</button>
+          <div class="sub">Transport: <span id="transport-badge">-</span></div>
+          <div class="sub" style="flex-basis:100%">
+            <strong>SID Service (<code>svc=0x0050</code>):</strong>
+            <code>0x01</code> WRITE_REG(r,v) &middot;
+            <code>0x02</code> WRITE_BATCH(pairs) &middot;
+            <code>0x03</code> WRITE_DUMP(25B) &middot;
+            <code>0x04</code> RESET &middot;
+            <code>0x05</code> READ_REGS
           </div>
-        </header>
+        </div>
 
-        <div class="grid">
-          <div class="card">
-            <h2>Synth &amp; Riffs</h2>
-            <div class="row">
-              <span style="font-size:0.8rem;color:var(--muted)">Voice:</span>
-              <button class="active" id="v-0" onclick="setVoice(0)">V1</button>
-              <button id="v-1" onclick="setVoice(1)">V2</button>
-              <button id="v-2" onclick="setVoice(2)">V3</button>
-              <span style="font-size:0.8rem;color:var(--muted);margin-left:6px">Wave:</span>
-              <button id="w-tri" onclick="setWave('tri')">Tri</button>
-              <button id="w-saw" onclick="setWave('saw')">Saw</button>
-              <button class="active" id="w-pulse" onclick="setWave('pulse')">Pulse</button>
-              <button id="w-noise" onclick="setWave('noise')">Noise</button>
-            </div>
-
-            <div class="slider-box" style="margin-bottom:10px">
-              <label><span>Pulse Width (0..4095)</span><span id="lbl-pw">2048 (50%)</span></label>
-              <input type="range" id="sl-pw" min="0" max="4095" value="2048" oninput="applyPw()" />
-            </div>
-
-            <div class="kbd" id="kbd"></div>
-
-            <div class="row" style="margin-top:10px">
-              <button onclick="riff('arp')">C64 Arpeggio</button>
-              <button onclick="riff('bass')">Bass Groove</button>
-              <button onclick="riff('chord')">3-Voice Chord</button>
-              <button onclick="resetSid()">Reset / Silence</button>
-            </div>
+        <div class="card">
+          <div class="row" style="margin-bottom:6px">
+            <strong>Synth &amp; Keyboard</strong>
+            <span class="sub">Keys Z&ndash;M / Q&ndash;U</span>
+          </div>
+          <div class="row" style="justify-content:flex-start; margin-bottom:8px">
+            <span class="sub">Voice:</span>
+            <button class="active" id="v-0" onclick="setVoice(0)">V1</button>
+            <button id="v-1" onclick="setVoice(1)">V2</button>
+            <button id="v-2" onclick="setVoice(2)">V3</button>
+            <span class="sub" style="margin-left:6px">Wave:</span>
+            <button id="w-tri" onclick="setWave('tri')">Tri</button>
+            <button id="w-saw" onclick="setWave('saw')">Saw</button>
+            <button class="active" id="w-pulse" onclick="setWave('pulse')">Pulse</button>
+            <button id="w-noise" onclick="setWave('noise')">Noise</button>
           </div>
 
-          <div class="card">
-            <h2>ADSR, Filter &amp; Volume</h2>
-            <div class="row">
-              <span style="font-size:0.8rem;color:var(--muted)">Filter Mode:</span>
-              <button class="active" id="fm-16" onclick="toggleFMode(16)">LP</button>
-              <button id="fm-32" onclick="toggleFMode(32)">BP</button>
-              <button id="fm-64" onclick="toggleFMode(64)">HP</button>
-              <button id="fm-128" onclick="toggleFMode(128)">3OFF</button>
-              <span style="font-size:0.8rem;color:var(--muted);margin-left:6px">Route:</span>
-              <button class="active" id="fr-1" onclick="toggleFRoute(1)">V1</button>
-              <button class="active" id="fr-2" onclick="toggleFRoute(2)">V2</button>
-              <button class="active" id="fr-4" onclick="toggleFRoute(4)">V3</button>
-            </div>
-            <div class="sliders">
-              <div class="slider-box">
-                <label><span>Attack (0..15)</span><span id="lbl-a">0</span></label>
-                <input type="range" id="sl-a" min="0" max="15" value="0" oninput="updLabels()" />
-              </div>
-              <div class="slider-box">
-                <label><span>Decay (0..15)</span><span id="lbl-d">9</span></label>
-                <input type="range" id="sl-d" min="0" max="15" value="9" oninput="updLabels()" />
-              </div>
-              <div class="slider-box">
-                <label><span>Sustain (0..15)</span><span id="lbl-s">10</span></label>
-                <input type="range" id="sl-s" min="0" max="15" value="10" oninput="updLabels()" />
-              </div>
-              <div class="slider-box">
-                <label><span>Release (0..15)</span><span id="lbl-r">4</span></label>
-                <input type="range" id="sl-r" min="0" max="15" value="4" oninput="updLabels()" />
-              </div>
-              <div class="slider-box">
-                <label><span>Filter Cutoff</span><span id="lbl-fc">1200</span></label>
-                <input type="range" id="sl-fc" min="0" max="2047" value="1200" oninput="applyFilter()" />
-              </div>
-              <div class="slider-box">
-                <label><span>Resonance (0..15)</span><span id="lbl-res">4</span></label>
-                <input type="range" id="sl-res" min="0" max="15" value="4" oninput="applyFilter()" />
-              </div>
-              <div class="slider-box" style="grid-column: span 2">
-                <label><span>Master Volume (0..15)</span><span id="lbl-vol">15</span></label>
-                <input type="range" id="sl-vol" min="0" max="15" value="15" oninput="applyFilter()" />
-              </div>
-            </div>
+          <div class="slider-box" style="margin-bottom:8px">
+            <label><span>Pulse Width (0..4095)</span><span id="lbl-pw">2048 (50%)</span></label>
+            <input type="range" id="sl-pw" min="0" max="4095" value="2048" oninput="applyPw()" />
+          </div>
 
-            <div class="wire-box" id="wire-box">
-              <div class="wire-row">TX &rarr; waiting...</div>
-              <div class="wire-row">RX &larr; waiting...</div>
+          <div class="kbd" id="kbd"></div>
+
+          <div class="row" style="justify-content:flex-start; margin-top:8px">
+            <button onclick="riff('arp')">C64 Arpeggio</button>
+            <button onclick="riff('bass')">Bass Groove</button>
+            <button onclick="riff('chord')">3-Voice Chord</button>
+            <button class="danger" onclick="resetSid()">Reset / Silence</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="margin-bottom:6px">
+            <strong>ADSR, SVF Filter &amp; Volume</strong>
+          </div>
+          <div class="row" style="justify-content:flex-start; margin-bottom:8px">
+            <span class="sub">Mode:</span>
+            <button class="active" id="fm-16" onclick="toggleFMode(16)">LP</button>
+            <button id="fm-32" onclick="toggleFMode(32)">BP</button>
+            <button id="fm-64" onclick="toggleFMode(64)">HP</button>
+            <button id="fm-128" onclick="toggleFMode(128)">3OFF</button>
+            <span class="sub" style="margin-left:6px">Route:</span>
+            <button class="active" id="fr-1" onclick="toggleFRoute(1)">V1</button>
+            <button class="active" id="fr-2" onclick="toggleFRoute(2)">V2</button>
+            <button class="active" id="fr-4" onclick="toggleFRoute(4)">V3</button>
+          </div>
+          <div class="sliders">
+            <div class="slider-box">
+              <label><span>Attack (0..15)</span><span id="lbl-a">0</span></label>
+              <input type="range" id="sl-a" min="0" max="15" value="0" oninput="updLabels()" />
+            </div>
+            <div class="slider-box">
+              <label><span>Decay (0..15)</span><span id="lbl-d">9</span></label>
+              <input type="range" id="sl-d" min="0" max="15" value="9" oninput="updLabels()" />
+            </div>
+            <div class="slider-box">
+              <label><span>Sustain (0..15)</span><span id="lbl-s">10</span></label>
+              <input type="range" id="sl-s" min="0" max="15" value="10" oninput="updLabels()" />
+            </div>
+            <div class="slider-box">
+              <label><span>Release (0..15)</span><span id="lbl-r">4</span></label>
+              <input type="range" id="sl-r" min="0" max="15" value="4" oninput="updLabels()" />
+            </div>
+            <div class="slider-box">
+              <label><span>Filter Cutoff</span><span id="lbl-fc">1200</span></label>
+              <input type="range" id="sl-fc" min="0" max="2047" value="1200" oninput="applyFilter()" />
+            </div>
+            <div class="slider-box">
+              <label><span>Resonance (0..15)</span><span id="lbl-res">4</span></label>
+              <input type="range" id="sl-res" min="0" max="15" value="4" oninput="applyFilter()" />
+            </div>
+            <div class="slider-box" style="grid-column: span 2">
+              <label><span>Master Volume (0..15)</span><span id="lbl-vol">15</span></label>
+              <input type="range" id="sl-vol" min="0" max="15" value="15" oninput="applyFilter()" />
             </div>
           </div>
         </div>
 
-        <div class="card" style="margin-top:16px">
-          <h2>$D400&ndash;$D418 Register Matrix (25 Bytes)</h2>
+        <div class="card full">
+          <div class="row" style="margin-bottom:6px">
+            <strong>$D400&ndash;$D418 Register Matrix</strong>
+            <span class="pill">25 Bytes</span>
+          </div>
           <div class="regs" id="regs"></div>
         </div>
 
-        <div class="card" style="margin-top:16px">
-          <h2>Live Source Inspector</h2>
-          <div class="tabs" id="code-tabs"></div>
-          <pre id="code-view">Loading source files...</pre>
+        <div class="card full">
+          <div id="wire-vis">
+            <div class="wire-row"><span class="w-dir">TX</span><span class="sub">Play a note, riff, or slider to inspect the live SRR frame.</span></div>
+          </div>
+          <pre id="log" style="margin-top:4px"></pre>
         </div>
+      </div>
+
+      <div id="tab-code" class="card" style="display:none">
+        <div class="row" style="margin-bottom:8px">
+          <strong id="code-path">-</strong>
+          <span class="pill" id="code-stats">-</span>
+        </div>
+        <div class="code-view" id="code-body"></div>
       </div>
 
       <script>
@@ -650,11 +644,46 @@ defmodule SrrP1.Web do
           setTimeout(refresh, 120);
         }
 
+        function applyTheme(theme) {
+          const isLight = theme === 'light';
+          document.documentElement.classList.toggle('light', isLight);
+          document.getElementById('theme-btn').textContent = isLight ? 'Dark Mode' : 'Light Mode';
+        }
+
+        function toggleTheme() {
+          const next = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+          localStorage.setItem('srr_theme', next);
+          applyTheme(next);
+        }
+
+        applyTheme(localStorage.getItem('srr_theme') || 'dark');
+
+        const logEl = document.getElementById('log');
+        function log(msg) { logEl.textContent = msg; }
+
+        function renderWireRow(dir, f) {
+          if (!f) {
+            return `<div class="wire-row"><span class="w-dir">${dir}</span><span class="sub">(none)</span></div>`;
+          }
+          const pl = f.payload_hex ? f.payload_hex.match(/../g).join(' ') : 'empty';
+          return `<div class="wire-row">` +
+            `<span class="w-dir">${dir}</span>` +
+            `<span class="pill">${f.bytes} B (32B hdr)</span>` +
+            `<span class="pill w-type">type=${f.type.toUpperCase()}</span>` +
+            `<span class="pill w-hdr">svc=0x${f.svc.toString(16)}</span>` +
+            `<span class="pill w-hdr">op=0x${f.op.toString(16).padStart(2,'0')}</span>` +
+            `<span class="pill w-hdr">tid=${f.tid}</span>` +
+            `<span class="pill w-pl">payload=[${pl}]</span>` +
+            `</div>`;
+        }
+
         function renderWire(w) {
-          const fmt = (dir, f) => !f ? `${dir} —` :
-            `${dir} ${f.type.toUpperCase()} svc=0x${f.svc.toString(16)} op=0x${f.op.toString(16)} tid=${f.tid} (${f.bytes} B) payload=${f.payload_hex || '∅'}`;
-          document.getElementById('wire-box').innerHTML =
-            `<div class="wire-row">${fmt('TX &rarr;', w.tx)}</div><div class="wire-row">${fmt('RX &larr;', w.rx)}</div>`;
+          if (!w || !w.tx) return;
+          document.getElementById('wire-vis').innerHTML =
+            renderWireRow('TX &rarr;', w.tx) + renderWireRow('RX &larr;', w.rx);
+          if (w.tx.wire_hex) {
+            log(`wire TX (${w.tx.bytes} B): ${w.tx.wire_hex}`);
+          }
         }
 
         async function refresh() {
@@ -662,30 +691,76 @@ defmodule SrrP1.Web do
             const r = await fetch('/api/status');
             const d = await r.json();
             if (!d.ok) return;
+            document.getElementById('status-pill').textContent = 'ONLINE';
             document.getElementById('transport-badge').textContent = d.client.transport_kind;
             document.getElementById('pid-badge').textContent = d.client.pid;
+            document.getElementById('clock-badge').textContent = (d.client.clock || 'ntsc').toUpperCase();
             if (d.wire) renderWire(d.wire);
             document.getElementById('regs').innerHTML = d.regs.map((v, i) =>
               `<div class="reg"><div class="addr">$${(0xD400 + i).toString(16).toUpperCase()}</div><div class="val">0x${v.toString(16).padStart(2,'0').toUpperCase()}</div></div>`
             ).join('');
-          } catch (_) {}
+          } catch (_) {
+            document.getElementById('status-pill').textContent = 'OFFLINE';
+          }
         }
 
-        async function loadCode() {
-          const r = await fetch('/api/code');
-          const d = await r.json();
-          codeFiles = d.files || [];
-          const tabs = document.getElementById('code-tabs');
-          tabs.innerHTML = codeFiles.map((f, i) =>
-            `<button class="${i===0?'active':''}" onclick="showCode(${i})">${f.label} (${f.lines})</button>`
-          ).join('');
-          if (codeFiles.length) showCode(0);
+        let activeTab = 'control';
+
+        function escHtml(s) {
+          return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
 
-        function showCode(idx) {
-          const f = codeFiles[idx];
-          document.querySelectorAll('#code-tabs button').forEach((b, i) => b.classList.toggle('active', i===idx));
-          document.getElementById('code-view').textContent = `// ${f.path}\n\n${f.code}`;
+        function highlightCode(src, lang) {
+          const kwList = lang === 'c'
+            ? 'void|int|uint8_t|uint16_t|uint32_t|size_t|static|const|return|switch|case|default|if|else|while|for|break|include|define'
+            : lang === 'spin'
+            ? 'CON|OBJ|VAR|PUB|PRI|DAT|repeat|if|else|case|return|byte|word|long'
+            : 'defmodule|defp|def|do|end|case|when|with|else|if|for|into|use|alias|require|import|fn|true|false|nil';
+          const re = lang === 'c'
+            ? new RegExp(`(\\/\\/.*$|"[^"]*"|\\b(?:${kwList})\\b|\\b(?:0x[0-9a-fA-F]+|\\d+)\\b)`, 'g')
+            : lang === 'spin'
+            ? new RegExp(`('.*$|"[^"]*"|\\b(?:${kwList})\\b|\\b(?:\\$[0-9a-fA-F]+|\\d+)\\b)`, 'g')
+            : new RegExp(`(#.*$|"[^"]*"|\\b(?:${kwList})\\b|\\b(?:0x[0-9a-fA-F]+|\\d+)\\b)`, 'g');
+          return src.split('\n').map((line, i) => {
+            const num = String(i + 1).padStart(3, ' ') + '  ';
+            const html = escHtml(line).replace(re, (m) => {
+              if (m.startsWith('//') || m.startsWith('#') || m.startsWith("'")) return `<span class="tok-com">${m}</span>`;
+              if (m.startsWith('"')) return `<span class="tok-str">${m}</span>`;
+              if (/^(0x|\$|\d)/.test(m)) return `<span class="tok-num">${m}</span>`;
+              return `<span class="tok-kw">${m}</span>`;
+            });
+            return `<span class="tok-com">${num}</span>${html}`;
+          }).join('\n');
+        }
+
+        function selectTab(id) {
+          activeTab = id;
+          document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+          const isControl = id === 'control';
+          document.getElementById('tab-control').style.display = isControl ? 'grid' : 'none';
+          document.getElementById('tab-code').style.display = isControl ? 'none' : 'block';
+          if (!isControl && codeFiles[id]) {
+            const f = codeFiles[id];
+            document.getElementById('code-path').textContent = f.path;
+            document.getElementById('code-stats').textContent = `${f.lines} lines · ${f.bytes} B`;
+            document.getElementById('code-body').innerHTML = highlightCode(f.code, f.lang);
+          }
+        }
+
+        async function loadCodeTabs() {
+          const res = await fetch('/api/code');
+          const data = await res.json();
+          const tabsEl = document.getElementById('tabs');
+          codeFiles = {};
+          for (const f of (data.files || [])) {
+            codeFiles[f.id] = f;
+            const btn = document.createElement('button');
+            btn.className = 'tab';
+            btn.dataset.tab = f.id;
+            btn.textContent = `${f.label} (${f.lines})`;
+            btn.onclick = () => selectTab(f.id);
+            tabsEl.appendChild(btn);
+          }
         }
 
         const keyMap = Object.fromEntries(notes.map(x => [x.k, x.n]));
@@ -701,7 +776,7 @@ defmodule SrrP1.Web do
 
         buildKbd();
         refresh();
-        loadCode();
+        loadCodeTabs();
         setInterval(refresh, 1000);
       </script>
     </body>
