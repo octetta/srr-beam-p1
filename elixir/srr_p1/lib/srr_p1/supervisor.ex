@@ -1,7 +1,7 @@
 defmodule SrrP1.Supervisor do
   @moduledoc """
-  OTP Supervisor pairing `SrrP1.Client` and `SrrP1.Web` under `:one_for_one`.
-  If the SID client process crashes (or is killed live on stage), OTP restarts it
+  OTP Supervisor pairing `SRR.Client` and `SrrP1.Web` under `:one_for_one`.
+  If the `SRR.Client` process crashes (or is killed live on stage), OTP restarts it
   automatically while the web UI stays up.
   """
 
@@ -18,10 +18,9 @@ defmodule SrrP1.Supervisor do
     transport = Keyword.get(opts, :transport, SrrP1.default_transport())
     port = Keyword.get(opts, :port, SrrP1.default_web_port())
     web_name = Keyword.get(opts, :web_name, SrrP1.Web)
-    clock = Keyword.get(opts, :clock, :ntsc)
 
     children = [
-      {SrrP1.Client, name: client_name, transport: transport, clock: clock},
+      {SRR.Client, name: client_name, transport: transport, profile: :full, wire_tap: true},
       {SrrP1.Web, name: web_name, port: port, client: client_name}
     ]
 

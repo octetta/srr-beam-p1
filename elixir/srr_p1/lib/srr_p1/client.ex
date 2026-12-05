@@ -1,16 +1,15 @@
 defmodule SrrP1.Client do
   @moduledoc """
-  MOS 6581/8580 SID client built on `SRR.Client` and `SRR.Wire` (`srr_wire`).
+  Thin functional MOS 6581/8580 SID client over `SRR.Client`.
 
   Uses standard `SRR_SVC_SID` (`0x0050..0x0055`) register operations
-  (`WRITE_REG`, `WRITE_BATCH`, `WRITE_DUMP`, `RESET`, `READ_REGS`) so the exact
-  same code drives either a real Parallax Propeller P1 (`SIDcog` over UART) or
-  the local `miniaudio` emulator (`sid_emu` over UDP).
+  (`WRITE_REG`, `WRITE_BATCH`, `WRITE_DUMP`, `RESET`, `READ_REGS`, `IDENTIFY`)
+  so the exact same code drives either a real Parallax Propeller P1 (`SIDcog`
+  over UART) or the local `miniaudio` emulator (`sid_emu` over UDP).
   """
 
-  use GenServer
   import Bitwise
-  alias SRR.Wire
+  alias SRR.Client
 
   @svc_sid_base 0x0050
   @op_write_reg 0x0001
@@ -24,99 +23,64 @@ defmodule SrrP1.Client do
   @pal_clock 985_248.4
   @default_timeout 2_000
 
-  @waves %{
-    tri: 0x10,
-    saw: 0x20,
-    pulse: 0x40,
-    noise: 0x80
-  }
-
-  defstruct [
-    :srr,
-    :transport,
-    chip: 0,
-    clock: :ntsc,
-    session_id: 1,
-    next_tid: 1,
-    last_tx: nil,
-    last_rx: nil
-  ]
-
-  # ---------------------------------------------------------------------------
-  # Public API
-  # ---------------------------------------------------------------------------
+  @waves %{tri: 0x10, saw: 0x20, pulse: 0x40, noise: 0x80}
 
   def start_link(opts \\ []) do
-    {gen_opts, init_opts} = Keyword.split(opts, [:name])
-    GenServer.start_link(__MODULE__, init_opts, gen_opts)
+    defaults = [transport: SrrP1.default_transport(), profile: :full, wire_tap: true]
+
+    with {:ok, pid} <- Client.start_link(Keyword.merge(defaults, opts)) do
+      _ = write_reg(pid, 0x18, 0x0F, 500)
+      {:ok, pid}
+    end
   end
 
-  def stop(server), do: GenServer.stop(server)
+  defdelegate stop(server), to: Client
+  defdelegate last_wire(server), to: Client
 
   @spec info(GenServer.server()) :: map()
-  def info(server), do: GenServer.call(server, :info)
-
-  @spec last_wire(GenServer.server()) :: map()
-  def last_wire(server), do: GenServer.call(server, :last_wire)
-
-  @spec set_clock(GenServer.server(), :ntsc | :pal) :: :ok
-  def set_clock(server, clock) when clock in [:ntsc, :pal] do
-    GenServer.call(server, {:set_clock, clock})
+  def info(server) do
+    info = Client.info(server)
+    Map.merge(info, %{clock: :ntsc, transport_kind: info.transport})
   end
 
   @spec write_reg(GenServer.server(), non_neg_integer(), non_neg_integer(), timeout()) ::
           :ok | {:error, term()}
   def write_reg(server, reg, val, timeout \\ @default_timeout)
       when reg in 0..24 and val in 0..255 do
-    case GenServer.call(
-           server,
-           {:request, @op_write_reg, <<reg::8, val::8>>, timeout},
-           timeout + 500
-         ) do
-      {:ok, _} -> :ok
-      err -> err
-    end
+    with {:ok, _} <-
+           Client.request(server, @svc_sid_base, @op_write_reg, <<reg::8, val::8>>, timeout),
+         do: :ok
   end
 
   @spec write_batch(GenServer.server(), [{non_neg_integer(), non_neg_integer()}], timeout()) ::
           :ok | {:error, term()}
   def write_batch(server, pairs, timeout \\ @default_timeout) when is_list(pairs) do
-    payload =
-      for {reg, val} <- pairs, into: <<>> do
-        <<reg::8, val::8>>
-      end
+    payload = for {reg, val} <- pairs, into: <<>>, do: <<reg::8, val::8>>
 
-    case GenServer.call(server, {:request, @op_write_batch, payload, timeout}, timeout + 500) do
-      {:ok, _} -> :ok
-      err -> err
-    end
+    with {:ok, _} <- Client.request(server, @svc_sid_base, @op_write_batch, payload, timeout),
+         do: :ok
   end
 
   @spec write_dump(GenServer.server(), binary(), timeout()) :: :ok | {:error, term()}
   def write_dump(server, regs25, timeout \\ @default_timeout) when byte_size(regs25) == 25 do
-    case GenServer.call(server, {:request, @op_write_dump, regs25, timeout}, timeout + 500) do
-      {:ok, _} -> :ok
-      err -> err
-    end
+    with {:ok, _} <- Client.request(server, @svc_sid_base, @op_write_dump, regs25, timeout),
+         do: :ok
   end
 
   @spec reset(GenServer.server(), timeout()) :: :ok | {:error, term()}
   def reset(server, timeout \\ @default_timeout) do
-    case GenServer.call(server, {:request, @op_reset, <<>>, timeout}, timeout + 500) do
-      {:ok, _} -> :ok
-      err -> err
-    end
+    with {:ok, _} <- Client.request(server, @svc_sid_base, @op_reset, <<>>, timeout), do: :ok
   end
 
   @spec read_regs(GenServer.server(), timeout()) :: {:ok, binary()} | {:error, term()}
   def read_regs(server, timeout \\ @default_timeout) do
-    GenServer.call(server, {:request, @op_read_regs, <<>>, timeout}, timeout + 500)
+    Client.request(server, @svc_sid_base, @op_read_regs, <<>>, timeout)
   end
 
   @doc "Queries backend capability (`OP_IDENTIFY` `0x0014`): `[backend, chips, voices, ntsc]`."
   @spec identify(GenServer.server(), timeout()) :: {:ok, map()} | {:error, term()}
   def identify(server, timeout \\ @default_timeout) do
-    case GenServer.call(server, {:request, @op_identify, <<>>, timeout}, timeout + 500) do
+    case Client.request(server, @svc_sid_base, @op_identify, <<>>, timeout) do
       {:ok, <<backend_id::8, chips::8, voices::8, ntsc::8>>} ->
         backend =
           case backend_id do
@@ -150,17 +114,10 @@ defmodule SrrP1.Client do
 
   @doc """
   Triggers a note on `voice` (`0..2`) at `midi_note` (`0..127`) using `WRITE_BATCH`.
-
-  Options:
-    * `:wave` — `:tri | :saw | :pulse | :noise` (default `:pulse`)
-    * `:pw` — 12-bit pulse width `0..4095` (default `2048`)
-    * `:ad` — Attack/Decay byte (default `0x09`)
-    * `:sr` — Sustain/Release byte (default `0xA0`)
-    * `:vol` — Master volume `0..15` (if given, updates `$18` preserving filter mode bits or sets `0x00 ||| vol`)
   """
   @spec note_on(GenServer.server(), 0..2, 0..127, keyword()) :: :ok | {:error, term()}
   def note_on(server, voice, midi_note, opts \\ []) when voice in 0..2 and midi_note in 0..127 do
-    %{clock: clock} = info(server)
+    clock = Keyword.get(opts, :clock, :ntsc)
     f_word = midi_to_sid_freq(midi_note, clock)
     wave_bits = wave_to_bits(Keyword.get(opts, :wave, :pulse))
     pw = Keyword.get(opts, :pw, 2048) &&& 0x0FFF
@@ -223,156 +180,4 @@ defmodule SrrP1.Client do
 
   defp wave_to_bits(wave) when is_atom(wave), do: Map.get(@waves, wave, 0x40)
   defp wave_to_bits(wave) when is_integer(wave), do: wave &&& 0xF0
-
-  # ---------------------------------------------------------------------------
-  # GenServer Callbacks
-  # ---------------------------------------------------------------------------
-
-  @impl true
-  def init(opts) do
-    transport = Keyword.get(opts, :transport, SrrP1.default_transport())
-    chip = Keyword.get(opts, :chip, 0)
-    clock = Keyword.get(opts, :clock, :ntsc)
-    session_id = Keyword.get(opts, :session_id, 1)
-
-    case SRR.Client.start_link(transport: transport, profile: :full, session_id: session_id) do
-      {:ok, srr} ->
-        # Ensure master volume is audible on startup
-        _ = SRR.Client.request(srr, @svc_sid_base + chip, @op_write_reg, <<0x18, 0x0F>>, 500)
-
-        {:ok,
-         %__MODULE__{
-           srr: srr,
-           transport: transport,
-           chip: chip,
-           clock: clock,
-           session_id: session_id
-         }}
-
-      {:error, reason} ->
-        {:stop, reason}
-    end
-  end
-
-  @impl true
-  def handle_call(:info, _from, state) do
-    info =
-      state.srr
-      |> SRR.Client.info()
-      |> Map.put(:pid, inspect(self()))
-      |> Map.put(:clock, state.clock)
-      |> Map.put(:chip, state.chip)
-      |> Map.put(:transport_kind, transport_kind(state.transport))
-
-    {:reply, info, state}
-  end
-
-  def handle_call(:last_wire, _from, state) do
-    {:reply, %{tx: state.last_tx, rx: state.last_rx}, state}
-  end
-
-  def handle_call({:set_clock, clock}, _from, state) do
-    {:reply, :ok, %{state | clock: clock}}
-  end
-
-  @impl true
-  def handle_call({:request, op_id, payload, timeout}, _from, state) do
-    svc = @svc_sid_base + state.chip
-    tid = state.next_tid
-
-    tx_frame =
-      encode_for_transport(state.transport, :request, svc, op_id, tid, payload, state.session_id)
-
-    tx_meta = wire_meta(:request, svc, op_id, tid, payload, tx_frame)
-
-    case SRR.Client.request(state.srr, svc, op_id, payload, timeout) do
-      {:ok, reply_payload} ->
-        rx_frame =
-          encode_for_transport(
-            state.transport,
-            :reply,
-            svc,
-            op_id,
-            tid,
-            reply_payload,
-            state.session_id
-          )
-
-        rx_meta = wire_meta(:reply, svc, op_id, tid, reply_payload, rx_frame)
-
-        {:reply, {:ok, reply_payload},
-         %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: rx_meta}}
-
-      {:error, {:remote_error, flags}} ->
-        rx_frame =
-          encode_for_transport(
-            state.transport,
-            :error,
-            svc,
-            op_id,
-            tid,
-            <<>>,
-            state.session_id,
-            flags
-          )
-
-        rx_meta = wire_meta(:error, svc, op_id, tid, <<flags::8>>, rx_frame)
-
-        {:reply, {:error, {:sid_error, flags}},
-         %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: rx_meta}}
-
-      {:error, _reason} = err ->
-        {:reply, err, %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: nil}}
-    end
-  end
-
-  @impl true
-  def terminate(_reason, %{srr: srr}) when is_pid(srr) do
-    if Process.alive?(srr), do: SRR.Client.stop(srr)
-    :ok
-  end
-
-  def terminate(_reason, _state), do: :ok
-
-  # ---------------------------------------------------------------------------
-  # Helpers
-  # ---------------------------------------------------------------------------
-
-  defp transport_kind({:serial, dev, baud}), do: "P1 UART (#{dev} @ #{baud})"
-  defp transport_kind({:udp, host, port}), do: "sid_emu UDP (#{format_host(host)}:#{port})"
-  defp transport_kind(other), do: inspect(other)
-
-  defp format_host({a, b, c, d}), do: "#{a}.#{b}.#{c}.#{d}"
-  defp format_host(h) when is_list(h), do: List.to_string(h)
-  defp format_host(h), do: inspect(h)
-
-  defp encode_for_transport(transport, type, svc, op, tid, payload, session_id, flags \\ 0)
-
-  defp encode_for_transport({:udp, _, _}, type, svc, op, tid, payload, session_id, flags) do
-    Wire.encode_udp_datagram(type, svc, op, tid, payload, session_id: session_id, flags: flags)
-  end
-
-  defp encode_for_transport(_other, type, svc, op, tid, payload, session_id, flags) do
-    Wire.encode_frame(type, svc, op, tid, payload,
-      profile: :full,
-      session_id: session_id,
-      flags: flags
-    )
-  end
-
-  defp wire_meta(type, svc, op, tid, payload, frame) do
-    meta = %{
-      profile: :full,
-      type: type,
-      svc: svc,
-      op: op,
-      tid: tid,
-      payload_hex: Base.encode16(payload, case: :lower),
-      bytes: byte_size(frame)
-    }
-
-    if type == :request,
-      do: Map.put(meta, :wire_hex, Base.encode16(frame, case: :lower)),
-      else: meta
-  end
 end

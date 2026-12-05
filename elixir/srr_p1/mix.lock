@@ -1,3 +1,3 @@
 %{
-  "srr_wire": {:git, "https://github.com/octetta/srr_wire.git", "2713b55ee5f43c0b22b0907abecddd4e89a8db61", []},
+  "srr_wire": {:git, "https://github.com/octetta/srr_wire.git", "805a868bb515b7aa0dab2f84c5173cf0acb3ee23", []},
 }

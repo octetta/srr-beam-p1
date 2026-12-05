@@ -29,12 +29,13 @@ CON
   SRR_MSG_PULSE  = 5
 
   ' SID Service Definitions
-  SVC_SID        = $0051              ' "SID"
+  SVC_SID        = $0050              ' SRR_SVC_SID (Chip 0)
   OP_WRITE_REG   = $0001              ' Write single register: [reg, val]
   OP_WRITE_BATCH = $0002              ' Write batch: [ {reg, val}... ]
   OP_WRITE_DUMP  = $0003              ' Write full 25-byte register block
   OP_RESET       = $0004              ' Silence and reset all voices
   OP_READ_REGS   = $0005              ' Read 25 registers
+  OP_IDENTIFY    = $0014              ' Query backend capability: [backend, chips, voices, ntsc]
 
   MAX_FRAME_SIZE = 96
 
@@ -108,7 +109,7 @@ PRI ProcessFrame(cobs_len) | dec_len, crc_calc, crc_pkt, msg_type, svc, op, tid_
     elseif msg_type == SRR_MSG_PULSE
       HandlePulse(op, p_payload, plen)
 
-PRI HandleRequest(op, tid_lo, tid_hi, payload, plen) | reg, val, i, resp_byte
+PRI HandleRequest(op, tid_lo, tid_hi, payload, plen) | reg, val, i, resp_byte, ident
 {{ Handles synchronous request: updates registers and transmits SRR reply }}
   case op
     OP_WRITE_REG:
@@ -144,6 +145,13 @@ PRI HandleRequest(op, tid_lo, tid_hi, payload, plen) | reg, val, i, resp_byte
 
     OP_READ_REGS:
       SendReply(SVC_SID, op, tid_lo, tid_hi, @SidRegisters, 25)
+
+    OP_IDENTIFY:
+      byte[@ident][0] := 2 ' SID_BACKEND_P1_UART
+      byte[@ident][1] := 1
+      byte[@ident][2] := 3
+      byte[@ident][3] := 1 ' NTSC SIDcog timing
+      SendReply(SVC_SID, op, tid_lo, tid_hi, @ident, 4)
 
 PRI HandlePulse(op, payload, plen) | reg, val
 {{ Handles asynchronous one-way pulse: zero reply emitted }}
