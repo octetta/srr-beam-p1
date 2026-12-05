@@ -38,9 +38,9 @@ static void audio_data_cb(ma_device *dev, void *output, const void *input, ma_ui
 
     memset(out, 0, frames * 2 * sizeof(float));
 
-    /* Stereo pan weights across 6 chips (even=left-biased, odd=right-biased) */
-    static const float PAN_L[SID_AUDIO_MAX_CHIPS] = { 0.80f, 0.20f, 0.65f, 0.35f, 0.55f, 0.45f };
-    static const float PAN_R[SID_AUDIO_MAX_CHIPS] = { 0.20f, 0.80f, 0.35f, 0.65f, 0.45f, 0.55f };
+    /* Stereo pan weights across 6 chips (Chip 0 centered for single-SID demos) */
+    static const float PAN_L[SID_AUDIO_MAX_CHIPS] = { 0.65f, 0.25f, 0.65f, 0.35f, 0.55f, 0.45f };
+    static const float PAN_R[SID_AUDIO_MAX_CHIPS] = { 0.65f, 0.75f, 0.35f, 0.65f, 0.45f, 0.55f };
 
     float tmp[2048];
     size_t offset = 0;
