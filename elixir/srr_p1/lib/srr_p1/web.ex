@@ -380,10 +380,10 @@ defmodule SrrP1.Web do
         .slider-box { background: var(--bar-bg); border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; }
         .slider-box label { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 2px; }
         input[type=range] { width: 100%; accent-color: var(--accent); vertical-align: middle; }
-        .regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; font-size: 0.75rem; }
-        .reg { background: var(--bar-bg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 6px; text-align: center; }
-        .reg .addr { color: var(--muted); font-size: 0.68rem; }
-        .reg .val { color: var(--accent); font-weight: 600; font-size: 0.82rem; }
+        .regs { display: flex; flex-wrap: wrap; gap: 3px; font-size: 0.71rem; }
+        .reg { display: inline-flex; align-items: center; gap: 3px; background: var(--bar-bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; }
+        .reg .addr { color: var(--muted); }
+        .reg .val { color: var(--accent); font-weight: 600; }
         pre { margin: 0; font-size: 0.75rem; color: var(--muted); max-height: 68px; overflow: auto; line-height: 1.35; }
         .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
         .tab.active { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
@@ -513,18 +513,18 @@ defmodule SrrP1.Web do
         </div>
 
         <div class="card full">
-          <div class="row" style="margin-bottom:6px">
-            <strong>$D400&ndash;$D418 Register Matrix</strong>
-            <span class="pill">25 Bytes</span>
-          </div>
-          <div class="regs" id="regs"></div>
-        </div>
-
-        <div class="card full">
           <div id="wire-vis">
             <div class="wire-row"><span class="w-dir">TX</span><span class="sub">Play a note, riff, or slider to inspect the live SRR frame.</span></div>
           </div>
           <pre id="log" style="margin-top:4px"></pre>
+        </div>
+
+        <div class="card full" style="padding:7px 10px">
+          <div class="row" style="margin-bottom:4px">
+            <strong style="font-size:0.78rem">$D400&ndash;$D418 Registers</strong>
+            <span class="sub">25 Bytes (offset:hex)</span>
+          </div>
+          <div class="regs" id="regs"></div>
         </div>
       </div>
 
@@ -708,7 +708,7 @@ defmodule SrrP1.Web do
             document.getElementById('clock-badge').textContent = (d.client.clock || 'ntsc').toUpperCase();
             if (d.wire) renderWire(d.wire);
             document.getElementById('regs').innerHTML = d.regs.map((v, i) =>
-              `<div class="reg"><div class="addr">$${(0xD400 + i).toString(16).toUpperCase()}</div><div class="val">0x${v.toString(16).padStart(2,'0').toUpperCase()}</div></div>`
+              `<div class="reg" title="$${(0xD400 + i).toString(16).toUpperCase()}"><span class="addr">${i.toString(16).padStart(2,'0').toUpperCase()}</span><span class="val">${v.toString(16).padStart(2,'0').toUpperCase()}</span></div>`
             ).join('');
           } catch (_) {
             document.getElementById('status-pill').textContent = 'OFFLINE';
