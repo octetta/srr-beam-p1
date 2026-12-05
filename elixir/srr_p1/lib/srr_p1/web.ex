@@ -22,6 +22,7 @@ defmodule SrrP1.Web do
   def init(opts) do
     port = Keyword.get(opts, :port, SrrP1.default_web_port())
     client = Keyword.get(opts, :client, SrrP1.Client)
+    _ = Client.write_reg(client, 0x18, 0x0F, 500)
 
     case :gen_tcp.listen(port, [:binary, packet: :raw, active: false, reuseaddr: true]) do
       {:ok, listen_socket} ->

@@ -46,6 +46,9 @@ static void on_sigint(int sig) {
 
 static void state_init(sid_emu_state_t *st, double clock_hz) {
     memset(st, 0, sizeof(*st));
+    for (uint8_t c = 0; c < SRR_SID_MAX_CHIPS; c++) {
+        st->regs[c][SRR_SID_MODE_VOL] = 0x0Fu;
+    }
     st->clock_hz = clock_hz;
 }
 
@@ -94,6 +97,7 @@ static int handle_sid_op(
         }
         case SRR_SID_OP_RESET: {
             memset(st->regs[chip], 0, SRR_SID_NUM_REGS);
+            st->regs[chip][SRR_SID_MODE_VOL] = 0x0Fu;
             reply_buf[0] = 0;
             *reply_len = 1;
             return 0;
@@ -159,6 +163,9 @@ static int handle_sid_op(
         }
         case SRR_SID_OP_RESET_ALL: {
             memset(st->regs, 0, sizeof(st->regs));
+            for (uint8_t c = 0; c < SRR_SID_MAX_CHIPS; c++) {
+                st->regs[c][SRR_SID_MODE_VOL] = 0x0Fu;
+            }
             reply_buf[0] = 0;
             *reply_len = 1;
             return 0;
