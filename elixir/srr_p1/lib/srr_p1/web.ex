@@ -384,7 +384,7 @@ defmodule SrrP1.Web do
         .reg { display: inline-flex; align-items: center; gap: 3px; background: var(--bar-bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; }
         .reg .addr { color: var(--muted); }
         .reg .val { color: var(--accent); font-weight: 600; }
-        pre { margin: 0; font-size: 0.75rem; color: var(--muted); max-height: 68px; overflow: auto; line-height: 1.35; }
+        pre { margin: 0; font-size: 0.75rem; color: var(--muted); height: 20px; line-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
         .tab.active { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
         .code-view { max-height: 68vh; overflow: auto; background: var(--bar-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 0.76rem; line-height: 1.45; color: var(--fg); white-space: pre; tab-size: 2; }
@@ -392,11 +392,12 @@ defmodule SrrP1.Web do
         .tok-str { color: var(--ok); }
         .tok-com { color: var(--muted); font-style: italic; }
         .tok-num { color: #d29922; }
-        .wire-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.76rem; margin: 3px 0; }
-        .w-dir { font-weight: 700; width: 28px; }
-        .w-hdr { border-color: #58a6ff; color: #79c0ff; }
-        .w-type { border-color: var(--accent); color: var(--accent); }
-        .w-pl { border-color: var(--ok); color: var(--ok); }
+        #wire-vis { min-height: 54px; }
+        .wire-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 0.76rem; margin: 3px 0; }
+        .w-dir { font-weight: 700; width: 28px; flex: 0 0 auto; }
+        .w-hdr { border-color: #58a6ff; color: #79c0ff; flex: 0 0 auto; }
+        .w-type { border-color: var(--accent); color: var(--accent); flex: 0 0 auto; }
+        .w-pl { border-color: var(--ok); color: var(--ok); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
         :root.light .w-hdr { border-color: #0969da; color: #0969da; }
       </style>
     </head>
@@ -512,19 +513,19 @@ defmodule SrrP1.Web do
           </div>
         </div>
 
-        <div class="card full">
-          <div id="wire-vis">
-            <div class="wire-row"><span class="w-dir">TX</span><span class="sub">Play a note, riff, or slider to inspect the live SRR frame.</span></div>
-          </div>
-          <pre id="log" style="margin-top:4px"></pre>
-        </div>
-
         <div class="card full" style="padding:7px 10px">
           <div class="row" style="margin-bottom:4px">
             <strong style="font-size:0.78rem">$D400&ndash;$D418 Registers</strong>
             <span class="sub">25 Bytes (offset:hex)</span>
           </div>
           <div class="regs" id="regs"></div>
+        </div>
+
+        <div class="card full">
+          <div id="wire-vis">
+            <div class="wire-row"><span class="w-dir">TX</span><span class="sub">Play a note, riff, or slider to inspect the live SRR frame.</span></div>
+          </div>
+          <pre id="log" style="margin-top:4px"></pre>
         </div>
       </div>
 
