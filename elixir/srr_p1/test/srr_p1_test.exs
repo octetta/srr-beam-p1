@@ -111,7 +111,11 @@ defmodule SrrP1Test do
     port =
       Port.open(
         {:spawn_executable, @emu_path},
-        [:binary, :exit_status, args: ["-p", Integer.to_string(udp_port), "--ntsc", "--no-audio", "--parent-stdin"]]
+        [
+          :binary,
+          :exit_status,
+          args: ["-p", Integer.to_string(udp_port), "--ntsc", "--no-audio", "--parent-stdin"]
+        ]
       )
 
     Process.sleep(100)
