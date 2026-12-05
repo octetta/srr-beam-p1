@@ -37,7 +37,29 @@ make sid-emu-p1 PORT=/dev/ttyUSB0
 make web
 ```
 
-### 3. Tests
+### 3. Try It from `iex` (`Mix.install`)
+
+Once `make sid-emu` is running (or a Propeller P1 is connected on `/dev/ttyUSB0`), you can drive it live from `iex` in **any** directory without creating a Mix project:
+
+```elixir
+Mix.install([{:srr_p1, github: "octetta/srr-beam-p1", subdir: "elixir/srr_p1"}])
+
+{:ok, sid} = SrrP1.Client.start_link(transport: {:udp, {127, 0, 0, 1}, 8888})
+# Or directly to a real Propeller P1 over UART:
+# {:ok, sid} = SrrP1.Client.start_link(transport: {:serial, "/dev/ttyUSB0", 115_200})
+
+for note <- [60, 64, 67, 72, 67, 64, 60] do
+  :ok = SrrP1.Client.note_on(sid, 0, note, wave: :pulse, ad: 0x09, sr: 0x80)
+  Process.sleep(110)
+end
+
+:ok = SrrP1.Client.note_off(sid, 0, wave: :pulse)
+SrrP1.Client.stop(sid)
+```
+
+Or use `srr_wire` directly (`Mix.install([{:srr_wire, github: "octetta/srr_wire"}])`) and send raw `SRR.Client.request/4` register writes to service `0x0050`.
+
+### 4. Tests
 
 ```sh
 make test
