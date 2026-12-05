@@ -5,6 +5,7 @@ defmodule SrrP1.Web do
   """
 
   use GenServer
+  import Bitwise
   require Logger
   alias SrrP1.Client
 
@@ -183,7 +184,16 @@ defmodule SrrP1.Web do
         abs = Path.join(root, rel_path)
         content = File.read!(abs)
         lines = length(String.split(content, "\n"))
-        %{id: id, label: label, path: rel_path, lang: lang, lines: lines, bytes: byte_size(content), code: content}
+
+        %{
+          id: id,
+          label: label,
+          path: rel_path,
+          lang: lang,
+          lines: lines,
+          bytes: byte_size(content),
+          code: content
+        }
       end
 
     json(200, %{ok: true, files: files})
@@ -227,7 +237,8 @@ defmodule SrrP1.Web do
     with {:ok, voice} <- parse_int(q["voice"] || "0", 0..2),
          {:ok, pw} <- parse_int(q["pw"] || "2048", 0..4095),
          base = voice * 7,
-         :ok <- Client.write_batch(client, [{base + 2, Bitwise.band(pw, 0xFF)}, {base + 3, Bitwise.band(Bitwise.bsr(pw, 8), 0x0F)}]) do
+         :ok <-
+           Client.write_batch(client, [{base + 2, pw &&& 0xFF}, {base + 3, pw >>> 8 &&& 0x0F}]) do
       json(200, %{ok: true, voice: voice, pw: pw, wire: Client.last_wire(client)})
     else
       err -> json(400, %{ok: false, error: inspect(err)})
@@ -257,7 +268,7 @@ defmodule SrrP1.Web do
 
   defp route("POST", "/api/riff", q, client) do
     name = Map.get(q, "name", "arp")
-    spawn(fn -> play_riff(client, name) end)
+    Task.start(fn -> play_riff(client, name) end)
     json(200, %{ok: true, riff: name})
   end
 

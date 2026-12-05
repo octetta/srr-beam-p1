@@ -65,8 +65,13 @@ defmodule SrrP1.Client do
 
   @spec write_reg(GenServer.server(), non_neg_integer(), non_neg_integer(), timeout()) ::
           :ok | {:error, term()}
-  def write_reg(server, reg, val, timeout \\ @default_timeout) when reg in 0..24 and val in 0..255 do
-    case GenServer.call(server, {:request, @op_write_reg, <<reg::8, val::8>>, timeout}, timeout + 500) do
+  def write_reg(server, reg, val, timeout \\ @default_timeout)
+      when reg in 0..24 and val in 0..255 do
+    case GenServer.call(
+           server,
+           {:request, @op_write_reg, <<reg::8, val::8>>, timeout},
+           timeout + 500
+         ) do
       {:ok, _} -> :ok
       err -> err
     end
@@ -152,7 +157,13 @@ defmodule SrrP1.Client do
     write_reg(server, voice * 7 + 4, wave_bits)
   end
 
-  @spec set_filter(GenServer.server(), non_neg_integer(), non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+  @spec set_filter(
+          GenServer.server(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer()
+        ) ::
           :ok | {:error, term()}
   def set_filter(server, cutoff, res, filt_mask, mode_vol) do
     c = cutoff &&& 0x07FF
@@ -232,19 +243,47 @@ defmodule SrrP1.Client do
   def handle_call({:request, op_id, payload, timeout}, _from, state) do
     svc = @svc_sid_base + state.chip
     tid = state.next_tid
-    tx_frame = encode_for_transport(state.transport, :request, svc, op_id, tid, payload, state.session_id)
+
+    tx_frame =
+      encode_for_transport(state.transport, :request, svc, op_id, tid, payload, state.session_id)
+
     tx_meta = wire_meta(:request, svc, op_id, tid, payload, tx_frame)
 
     case SRR.Client.request(state.srr, svc, op_id, payload, timeout) do
       {:ok, reply_payload} ->
-        rx_frame = encode_for_transport(state.transport, :reply, svc, op_id, tid, reply_payload, state.session_id)
+        rx_frame =
+          encode_for_transport(
+            state.transport,
+            :reply,
+            svc,
+            op_id,
+            tid,
+            reply_payload,
+            state.session_id
+          )
+
         rx_meta = wire_meta(:reply, svc, op_id, tid, reply_payload, rx_frame)
-        {:reply, {:ok, reply_payload}, %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: rx_meta}}
+
+        {:reply, {:ok, reply_payload},
+         %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: rx_meta}}
 
       {:error, {:remote_error, flags}} ->
-        rx_frame = encode_for_transport(state.transport, :error, svc, op_id, tid, <<>>, state.session_id, flags)
+        rx_frame =
+          encode_for_transport(
+            state.transport,
+            :error,
+            svc,
+            op_id,
+            tid,
+            <<>>,
+            state.session_id,
+            flags
+          )
+
         rx_meta = wire_meta(:error, svc, op_id, tid, <<flags::8>>, rx_frame)
-        {:reply, {:error, {:sid_error, flags}}, %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: rx_meta}}
+
+        {:reply, {:error, {:sid_error, flags}},
+         %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: rx_meta}}
 
       {:error, _reason} = err ->
         {:reply, err, %{state | next_tid: tid + 1, last_tx: tx_meta, last_rx: nil}}
@@ -278,7 +317,11 @@ defmodule SrrP1.Client do
   end
 
   defp encode_for_transport(_other, type, svc, op, tid, payload, session_id, flags) do
-    Wire.encode_frame(type, svc, op, tid, payload, profile: :full, session_id: session_id, flags: flags)
+    Wire.encode_frame(type, svc, op, tid, payload,
+      profile: :full,
+      session_id: session_id,
+      flags: flags
+    )
   end
 
   defp wire_meta(type, svc, op, tid, payload, frame) do
@@ -292,6 +335,8 @@ defmodule SrrP1.Client do
       bytes: byte_size(frame)
     }
 
-    if type == :request, do: Map.put(meta, :wire_hex, Base.encode16(frame, case: :lower)), else: meta
+    if type == :request,
+      do: Map.put(meta, :wire_hex, Base.encode16(frame, case: :lower)),
+      else: meta
   end
 end
