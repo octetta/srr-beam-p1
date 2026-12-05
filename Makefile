@@ -65,8 +65,9 @@ web: ## Start Elixir Web UI on http://localhost:$(WEB_PORT) (expects sid_emu on 
 	cd elixir/srr_p1 && P1_WEB_PORT=$(WEB_PORT) SID_PORT=$(SID_PORT) mix run --no-halt -e "SrrP1.run_web(port: $(WEB_PORT))"
 
 web-emu: $(BUILD)/sid_emu ## Launch sid_emu + Elixir Web UI together on http://localhost:$(WEB_PORT)
-	@trap 'kill 0' EXIT INT TERM; \
-	./$(BUILD)/sid_emu -p $(SID_PORT) $(SID_CLOCK) & \
+	@./$(BUILD)/sid_emu -p $(SID_PORT) $(SID_CLOCK) & \
+	EMU_PID=$$!; \
+	trap 'kill $$EMU_PID 2>/dev/null || true; wait $$EMU_PID 2>/dev/null || true' EXIT; \
 	sleep 0.3; \
 	cd elixir/srr_p1 && P1_WEB_PORT=$(WEB_PORT) SID_PORT=$(SID_PORT) mix run --no-halt -e "SrrP1.run_web(port: $(WEB_PORT))"
 
