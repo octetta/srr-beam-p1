@@ -539,7 +539,7 @@ defmodule SrrP1.Web do
       </div>
 
       <script>
-        let voice = 0, wave = 'pulse', fMode = 16, fRoute = 7, codeFiles = [];
+        let voice = 0, wave = 'pulse', fMode = 16, fRoute = 7, latestRegs = [], codeFiles = [];
         const notes = [
           {n:60,l:'C4',k:'z',b:false},{n:61,l:'C#',k:'s',b:true},
           {n:62,l:'D4',k:'x',b:false},{n:63,l:'D#',k:'d',b:true},
@@ -566,6 +566,30 @@ defmodule SrrP1.Web do
         function setVoice(v) {
           voice = v;
           [0,1,2].forEach(i => document.getElementById('v-'+i).classList.toggle('active', i===v));
+          syncVoiceFromRegs(v);
+        }
+
+        function syncVoiceFromRegs(v) {
+          if (latestRegs.length < 21) return;
+          const b = v * 7;
+          const pw = latestRegs[b + 2] | ((latestRegs[b + 3] & 0x0F) << 8);
+          const cr = latestRegs[b + 4];
+          const ad = latestRegs[b + 5];
+          const sr = latestRegs[b + 6];
+          if (pw === 0 && cr === 0 && ad === 0 && sr === 0) return;
+
+          if (cr & 0x80) setWave('noise');
+          else if (cr & 0x40) setWave('pulse');
+          else if (cr & 0x20) setWave('saw');
+          else if (cr & 0x10) setWave('tri');
+
+          document.getElementById('sl-pw').value = pw;
+          document.getElementById('lbl-pw').textContent = `${pw} (${Math.round((pw / 4095) * 100)}%)`;
+          document.getElementById('sl-a').value = (ad >> 4) & 0x0F;
+          document.getElementById('sl-d').value = ad & 0x0F;
+          document.getElementById('sl-s').value = (sr >> 4) & 0x0F;
+          document.getElementById('sl-r').value = sr & 0x0F;
+          updLabels();
         }
 
         function setWave(w) {
@@ -709,7 +733,8 @@ defmodule SrrP1.Web do
             document.getElementById('pid-badge').textContent = d.client.pid;
             document.getElementById('clock-badge').textContent = (d.client.clock || 'ntsc').toUpperCase();
             if (d.wire) renderWire(d.wire);
-            document.getElementById('regs').innerHTML = d.regs.map((v, i) =>
+            latestRegs = d.regs || [];
+            document.getElementById('regs').innerHTML = latestRegs.map((v, i) =>
               `<div class="reg" title="$${(0xD400 + i).toString(16).toUpperCase()}"><span class="addr">${i.toString(16).padStart(2,'0').toUpperCase()}</span><span class="val">${v.toString(16).padStart(2,'0').toUpperCase()}</span></div>`
             ).join('');
           } catch (_) {
