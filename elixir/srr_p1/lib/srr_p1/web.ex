@@ -223,6 +223,17 @@ defmodule SrrP1.Web do
     end
   end
 
+  defp route("POST", "/api/pw", q, client) do
+    with {:ok, voice} <- parse_int(q["voice"] || "0", 0..2),
+         {:ok, pw} <- parse_int(q["pw"] || "2048", 0..4095),
+         base = voice * 7,
+         :ok <- Client.write_batch(client, [{base + 2, Bitwise.band(pw, 0xFF)}, {base + 3, Bitwise.band(Bitwise.bsr(pw, 8), 0x0F)}]) do
+      json(200, %{ok: true, voice: voice, pw: pw, wire: Client.last_wire(client)})
+    else
+      err -> json(400, %{ok: false, error: inspect(err)})
+    end
+  end
+
   defp route("POST", "/api/filter", q, client) do
     with {:ok, cutoff} <- parse_int(q["cutoff"] || "1024", 0..2047),
          {:ok, res} <- parse_int(q["res"] || "4", 0..15),
@@ -442,6 +453,11 @@ defmodule SrrP1.Web do
               <button id="w-noise" onclick="setWave('noise')">Noise</button>
             </div>
 
+            <div class="slider-box" style="margin-bottom:10px">
+              <label><span>Pulse Width (0..4095)</span><span id="lbl-pw">2048 (50%)</span></label>
+              <input type="range" id="sl-pw" min="0" max="4095" value="2048" oninput="applyPw()" />
+            </div>
+
             <div class="kbd" id="kbd"></div>
 
             <div class="row" style="margin-top:10px">
@@ -453,7 +469,18 @@ defmodule SrrP1.Web do
           </div>
 
           <div class="card">
-            <h2>ADSR &amp; SVF Filter</h2>
+            <h2>ADSR, Filter &amp; Volume</h2>
+            <div class="row">
+              <span style="font-size:0.8rem;color:var(--muted)">Filter Mode:</span>
+              <button class="active" id="fm-16" onclick="toggleFMode(16)">LP</button>
+              <button id="fm-32" onclick="toggleFMode(32)">BP</button>
+              <button id="fm-64" onclick="toggleFMode(64)">HP</button>
+              <button id="fm-128" onclick="toggleFMode(128)">3OFF</button>
+              <span style="font-size:0.8rem;color:var(--muted);margin-left:6px">Route:</span>
+              <button class="active" id="fr-1" onclick="toggleFRoute(1)">V1</button>
+              <button class="active" id="fr-2" onclick="toggleFRoute(2)">V2</button>
+              <button class="active" id="fr-4" onclick="toggleFRoute(4)">V3</button>
+            </div>
             <div class="sliders">
               <div class="slider-box">
                 <label><span>Attack (0..15)</span><span id="lbl-a">0</span></label>
@@ -476,8 +503,12 @@ defmodule SrrP1.Web do
                 <input type="range" id="sl-fc" min="0" max="2047" value="1200" oninput="applyFilter()" />
               </div>
               <div class="slider-box">
-                <label><span>Resonance &amp; Vol</span><span id="lbl-res">4 / 15</span></label>
+                <label><span>Resonance (0..15)</span><span id="lbl-res">4</span></label>
                 <input type="range" id="sl-res" min="0" max="15" value="4" oninput="applyFilter()" />
+              </div>
+              <div class="slider-box" style="grid-column: span 2">
+                <label><span>Master Volume (0..15)</span><span id="lbl-vol">15</span></label>
+                <input type="range" id="sl-vol" min="0" max="15" value="15" oninput="applyFilter()" />
               </div>
             </div>
 
@@ -501,7 +532,7 @@ defmodule SrrP1.Web do
       </div>
 
       <script>
-        let voice = 0, wave = 'pulse', codeFiles = [];
+        let voice = 0, wave = 'pulse', fMode = 16, fRoute = 7, codeFiles = [];
         const notes = [
           {n:60,l:'C4',k:'z',b:false},{n:61,l:'C#',k:'s',b:true},
           {n:62,l:'D4',k:'x',b:false},{n:63,l:'D#',k:'d',b:true},
@@ -551,7 +582,8 @@ defmodule SrrP1.Web do
         async function noteOn(n) {
           const el = document.getElementById('k-'+n);
           if (el) el.classList.add('down');
-          const r = await fetch(`/api/note_on?voice=${voice}&note=${n}&wave=${wave}&ad=${adByte()}&sr=${srByte()}`, {method:'POST'});
+          const pw = document.getElementById('sl-pw').value;
+          const r = await fetch(`/api/note_on?voice=${voice}&note=${n}&wave=${wave}&ad=${adByte()}&sr=${srByte()}&pw=${pw}`, {method:'POST'});
           const d = await r.json();
           if (d.wire) renderWire(d.wire);
           refresh();
@@ -566,12 +598,36 @@ defmodule SrrP1.Web do
           }
         }
 
+        async function applyPw() {
+          const pw = document.getElementById('sl-pw').value;
+          const pct = Math.round((pw / 4095) * 100);
+          document.getElementById('lbl-pw').textContent = `${pw} (${pct}%)`;
+          const r = await fetch(`/api/pw?voice=${voice}&pw=${pw}`, {method:'POST'});
+          const d = await r.json();
+          if (d.wire) renderWire(d.wire);
+        }
+
+        function toggleFMode(bit) {
+          fMode ^= bit;
+          document.getElementById('fm-' + bit).classList.toggle('active', (fMode & bit) !== 0);
+          applyFilter();
+        }
+
+        function toggleFRoute(bit) {
+          fRoute ^= bit;
+          document.getElementById('fr-' + bit).classList.toggle('active', (fRoute & bit) !== 0);
+          applyFilter();
+        }
+
         async function applyFilter() {
           const fc = document.getElementById('sl-fc').value;
           const res = document.getElementById('sl-res').value;
+          const vol = parseInt(document.getElementById('sl-vol').value);
           document.getElementById('lbl-fc').textContent = fc;
-          document.getElementById('lbl-res').textContent = `${res} / 15`;
-          const r = await fetch(`/api/filter?cutoff=${fc}&res=${res}&filt=7&mode_vol=31`, {method:'POST'});
+          document.getElementById('lbl-res').textContent = res;
+          document.getElementById('lbl-vol').textContent = vol;
+          const modeVol = (fMode & 0xF0) | (vol & 0x0F);
+          const r = await fetch(`/api/filter?cutoff=${fc}&res=${res}&filt=${fRoute}&mode_vol=${modeVol}`, {method:'POST'});
           const d = await r.json();
           if (d.wire) renderWire(d.wire);
         }
