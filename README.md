@@ -11,6 +11,15 @@ Default ports are chosen so **both demos can run side-by-side on the same laptop
 | `srr-beam-avr` | `http://localhost:4000` | `avr_sim` stdio Port or `/dev/ttyACM0` |
 | `srr-beam-p1` | `http://localhost:4001` | `sid_emu` UDP `:8888` or `/dev/ttyUSB0` |
 
+## Layering & Boundaries
+
+| Layer | Repo / Module | Responsibility |
+| :--- | :--- | :--- |
+| **Wire & Transport (BEAM)** | [`srr_wire`](https://github.com/octetta/srr_wire) (`SRR.Wire`, `SRR.Client`) | Framing, COBS, CRC-16-CCITT, UDP/Serial/Port transports, TIDs & timeouts (knows nothing about SID) |
+| **Wire & Transport (C)** | [`srr`](https://github.com/octetta/srr) (`emu/vendor/srr/`) | C99 `srr_wire`, `srr_udp`, `srr_serial`, and `srr_sid.h` service constants |
+| **Hardware / DSP (Target)** | `firmware/p1_spin/` (`SRR_MultiSID_Server.spin`, `SIDcog.spin`) & `emu/` (`sid_dsp.c`, `sid_emu.c`) | MOS 6581/8580 register bank (`$D400–$D418`) & 48 kHz / PASM audio synthesis |
+| **Project App (Elixir)** | `elixir/srr_p1` (`SrrP1.Client`, `SrrP1.Supervisor`, `SrrP1.Web`) | Typed SID operations (`note_on`, `set_filter`, `write_reg`) + conference Web UI |
+
 ## Quick Start
 
 ### 1. Local `miniaudio` SID Emulator + Web UI (one command)
