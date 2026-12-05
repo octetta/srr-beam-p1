@@ -73,3 +73,5 @@ Or use `srr_wire` directly (`Mix.install([{:srr_wire, github: "octetta/srr_wire"
 ```sh
 make test
 ```
+
+See also the [ElixirConf talk slides](https://github.com/octetta/srr-beam-avr/tree/main/slides) in `srr-beam-avr`.
