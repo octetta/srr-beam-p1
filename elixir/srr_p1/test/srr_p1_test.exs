@@ -18,6 +18,11 @@ defmodule SrrP1Test do
     try do
       {:ok, sid} = Client.start_link(transport: {:udp, {127, 0, 0, 1}, udp_port})
 
+      assert {:ok, "PONG"} = Client.ping(sid)
+
+      assert {:ok, %{backend: :headless, chips: 6, voices: 3, clock: :ntsc}} =
+               Client.identify(sid)
+
       assert :ok = Client.reset(sid)
       assert :ok = Client.write_reg(sid, 0x18, 0x0F)
       assert :ok = Client.note_on(sid, 0, 69, wave: :pulse, ad: 0x08, sr: 0xA0, pw: 2048)

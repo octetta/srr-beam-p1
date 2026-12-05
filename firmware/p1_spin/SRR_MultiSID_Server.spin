@@ -50,6 +50,7 @@ CON
   OP_MULTI_WRITE_BATCH = $0011
   OP_RESET_ALL         = $0012
   OP_STEREO_PAN_NOTE   = $0013
+  OP_IDENTIFY          = $0014
 
   MAX_FRAME_SIZE = 128
 
@@ -139,7 +140,7 @@ PRI ProcessFrame(cobs_len) | dec_len, crc_calc, crc_pkt, msg_type, svc, op, tid_
     if msg_type == SRR_MSG_REQ
       HandleMultiChipRequest(op, tid_lo, tid_hi, p_payload, plen)
 
-PRI HandleSingleChipRequest(chip, op, tid_lo, tid_hi, payload, plen) | reg, val, i, resp_byte, base
+PRI HandleSingleChipRequest(chip, op, tid_lo, tid_hi, payload, plen) | reg, val, i, resp_byte, base, ident
   base := chip * REGS_PER_CHIP
   case op
     OP_WRITE_REG:
@@ -175,6 +176,13 @@ PRI HandleSingleChipRequest(chip, op, tid_lo, tid_hi, payload, plen) | reg, val,
 
     OP_READ_REGS:
       SendReply(SVC_SID_BASE + chip, op, tid_lo, tid_hi, @SidRegisters[base], 25)
+
+    OP_IDENTIFY:
+      byte[@ident][0] := 2 ' SID_BACKEND_P1_UART
+      byte[@ident][1] := MAX_CHIPS
+      byte[@ident][2] := 3
+      byte[@ident][3] := 1 ' NTSC SIDcog timing
+      SendReply(SVC_SID_BASE + chip, op, tid_lo, tid_hi, @ident, 4)
 
 PRI HandleMultiChipRequest(op, tid_lo, tid_hi, payload, plen) | chip, reg, val, i, resp_byte
   case op

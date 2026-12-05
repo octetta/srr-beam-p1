@@ -18,6 +18,7 @@ defmodule SrrP1.Client do
   @op_write_dump 0x0003
   @op_reset 0x0004
   @op_read_regs 0x0005
+  @op_identify 0x0014
 
   @ntsc_clock 1_022_727.1
   @pal_clock 985_248.4
@@ -110,6 +111,41 @@ defmodule SrrP1.Client do
   @spec read_regs(GenServer.server(), timeout()) :: {:ok, binary()} | {:error, term()}
   def read_regs(server, timeout \\ @default_timeout) do
     GenServer.call(server, {:request, @op_read_regs, <<>>, timeout}, timeout + 500)
+  end
+
+  @doc "Queries backend capability (`OP_IDENTIFY` `0x0014`): `[backend, chips, voices, ntsc]`."
+  @spec identify(GenServer.server(), timeout()) :: {:ok, map()} | {:error, term()}
+  def identify(server, timeout \\ @default_timeout) do
+    case GenServer.call(server, {:request, @op_identify, <<>>, timeout}, timeout + 500) do
+      {:ok, <<backend_id::8, chips::8, voices::8, ntsc::8>>} ->
+        backend =
+          case backend_id do
+            0 -> :headless
+            1 -> :emu
+            2 -> :p1_uart
+            other -> {:unknown, other}
+          end
+
+        {:ok,
+         %{
+           backend: backend,
+           chips: chips,
+           voices: voices,
+           clock: if(ntsc == 1, do: :ntsc, else: :pal)
+         }}
+
+      {:ok, other} ->
+        {:error, {:unexpected_reply, other}}
+
+      err ->
+        err
+    end
+  end
+
+  @doc "Round-trip health check via `OP_IDENTIFY` (`0x0014`), returning `{:ok, \"PONG\"}`."
+  @spec ping(GenServer.server(), timeout()) :: {:ok, binary()} | {:error, term()}
+  def ping(server, timeout \\ @default_timeout) do
+    with {:ok, _ident} <- identify(server, timeout), do: {:ok, "PONG"}
   end
 
   @doc """
