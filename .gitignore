@@ -1,0 +1,6 @@
+build/
+*.o
+*.d
+elixir/srr_p1/_build/
+elixir/srr_p1/deps/
+.DS_Store
